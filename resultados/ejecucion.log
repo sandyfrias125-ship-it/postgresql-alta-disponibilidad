@@ -1,0 +1,71 @@
+
+##### 1. Crear instancia primaria (puerto 5433) con WAL para replicacion #####
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+Esquema creado
+
+##### 2. Cargar datos sinteticos (1.000.000 de transacciones) #####
+clientes=20000 cuentas=40000 transacciones=1000000
+
+##### 3. ETL con validacion de calidad #####
+1021 filas generadas, 21 con errores intencionales
+CREATE TABLE
+CREATE TABLE
+TRUNCATE TABLE
+COPY 1021
+INSERT 0 21
+INSERT 0 1000
+ filas_leidas | filas_rechazadas 
+--------------+------------------
+         1021 |               21
+(1 row)
+
+            motivo             | count 
+-------------------------------+-------
+ cuenta_id vacio o no numerico |     6
+ monto invalido                |     6
+ tipo invalido                 |     3
+ cuenta inexistente            |     3
+ fecha invalida                |     3
+(5 rows)
+
+
+##### 4. Optimizacion de consultas (EXPLAIN ANALYZE antes y despues del indice) #####
+=== ANTES del indice ===
+   Buffers: shared hit=8692
+   ->  Parallel Seq Scan on transacciones (actual time=12.130..29.272 rows=4 loops=3)
+         Buffers: shared hit=8692
+   Buffers: shared hit=77
+ Planning Time: 0.581 ms
+ Execution Time: 35.099 ms
+=== DESPUES del indice ===
+ Bitmap Heap Scan on transacciones (actual time=0.033..0.049 rows=11 loops=1)
+   Buffers: shared hit=11 read=3
+   ->  Bitmap Index Scan on idx_transacciones_cuenta_fecha (actual time=0.026..0.026 rows=11 loops=1)
+         Buffers: shared read=3
+   Buffers: shared hit=34 read=1
+ Planning Time: 0.190 ms
+ Execution Time: 0.076 ms
+
+##### 5. Respaldo logico y restauracion verificada #####
+Tamano del respaldo: 21M
+banco: filas=1001000 suma_montos=2502565055.15
+banco_restaurada: filas=1001000 suma_montos=2502565055.15
+
+##### 6. Replicacion en streaming (replica en puerto 5434) #####
+primaria en recuperacion? false
+replica en recuperacion? true
+estado de replicacion: streaming / async
+en la replica se ve el dato nuevo: 1
+Intento de escritura en la replica (debe fallar):
+ERROR:  cannot execute INSERT in a read-only transaction
+
+##### 7. Failover: caida del primario y promocion de la replica #####
+transacciones en el primario antes de la caida: 1001000
+Primario detenido de forma abrupta.
+ex-replica en recuperacion? false
+transacciones en la ex-replica: 1001000
+La ex-replica ya acepta escrituras.
+
+Laboratorio terminado correctamente.
